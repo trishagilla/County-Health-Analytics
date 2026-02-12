@@ -1,0 +1,241 @@
+---
+title: | 
+ | Data Visualization Project 3
+ | Data Storytelling: Open Project
+subtitle: |
+ | A County-Level Analysis of Premature Death in the United States
+author: | 
+ | Trisha Gilla
+ | Northeastern University
+ | INSH 5302: Information Design and Visual Analytics
+date: "`r format(Sys.time(), '%B %d, %Y')`"
+output:
+  html_document:
+    code_download: true
+    fig_caption: yes
+    df_print: kable
+    theme: lumen
+    toc: yes
+    toc_float:
+      collapsed: false
+---
+
+# Introduction
+
+> How do premature death rates vary across U.S. counties, and what patterns emerge geographically and over time?
+
+Public health outcomes vary widely across the United States, and examining these differences helps reveal where communities face the greatest disadvantages. In this project, I analyzed data from the U.S. County Health Rankings dataset to explore premature death at the county level. To begin, I compared all available health measures and found Premature Death to be the most consistently reported and meaningful indicator for deeper analysis.
+
+Using both R and Tableau, I visualized premature death through geographic maps, distribution plots, state-based comparisons, and time-based trends. These visualizations helped identify where early mortality is most severe, how it differs across regions, and whether the issue is improving or worsening over time. Finally, summary statistics provided context to quantify average, extreme, and varied county-level outcomes. Overall, this analysis highlights substantial disparities in premature death across the nation, emphasizing the influence of community and regional factors on population health.
+
+## Data
+### Load Libraries and Packages
+```{r, message=FALSE, warning=FALSE}
+library(tidyverse)
+library(dplyr)
+library(ggplot2)
+library(stringr)
+library(mosaic)
+```
+
+### Description of data
+
+The dataset used in this project is the U.S. County Health Rankings dataset, published by Tableau Public as part of their sample data collection. It contains county-level public health indicators across the United States, including measures related to mortality, disease prevalence, environmental factors, and socioeconomic conditions. I selected this dataset because it provides comprehensive and comparable health metrics across counties, making it possible to analyze differences in population health outcomes. This dataset also allows for both geographic and statistical exploration, which supports an effective visual narrative about premature death disparities in the U.S.
+
+> Topic or Package: Health
+
+> Data set: U.S. County Health Rankings
+
+### Load and Clean Data
+```{r, message=FALSE, warning=FALSE}
+csv_file <- ("https://public.tableau.com/app/sample-data/County_Health_Rankings.csv")
+
+county_health <- read.csv(csv_file)
+```
+
+```{r, message=FALSE, warning=FALSE}
+# Check missing values before cleaning
+colSums(is.na(county_health))
+
+# Clean Dataset
+county_health <- county_health %>%
+  distinct() %>%                                   
+  filter(!is.na(Raw.value)) %>%                     
+  filter(State != "US", County != "United States") 
+
+# Keep only the variables used in this project
+county_health <- county_health %>%
+  select(State, County, Year.span, Measure.name, Raw.value)
+```
+
+### Preview Data
+```{r, message=FALSE, warning=FALSE}
+head(county_health, 10)
+```
+
+### Variables
+```{r, message = FALSE, warning = FALSE}
+names(county_health)
+```
+
+The variables featured in this data visualization project are:
+
+1. *State* - Identifies which U.S. state each health statistic belongs to; used to compare premature death rates geographically.
+2. *County* - Specifies the county within each state; used to map, rank, and compare premature death at the local level.
+3. *Measure.name* - Indicates which health measure is reported; filtered to focus specifically on Premature Death.
+4. *Raw.value* - The actual premature death rate for each county; forms the core numeric variable used in all graphs and statistics.
+5. *Year.span* - Shows the time period when the measure was collected; converted to a midpoint to visualize trends over time.
+
+* * *
+
+# Data Analysis
+
+## Required Analysis
+
+### Chart/Graph 
+
+```{r, message = FALSE, warning = FALSE}
+# Count how many records each measure has
+measure_counts <- county_health %>%
+  count(Measure.name, sort = TRUE)
+
+# Wrap long labels for readability
+measure_counts$Measure.name <- str_wrap(measure_counts$Measure.name, width = 40)
+
+# Horizontal bar chart showing frequency of each measure
+ggplot(measure_counts,
+       aes(x = reorder(Measure.name, n), y = n)) +
+  geom_bar(stat = "identity", fill = "#9D5977") +  
+  coord_flip() +
+  labs(
+    title = "Frequency of Health Measures in U.S. County Dataset",
+    x = "Health Measure",
+    y = "Number of Records"
+  ) +
+  theme_minimal(base_size = 13)
+```
+
+```{r}
+# Filter only premature death rows
+premature_data <- county_health %>%
+  filter(Measure.name == "Premature Death")
+
+# Density plot
+ggplot(premature_data, aes(x = Raw.value)) +
+  geom_density(fill = "#9D5977", alpha = 0.5, color = "#9D5977") +
+  labs(
+    title = "Distribution of Premature Death Rates in U.S. Counties",
+    x = "Premature Death Rate",
+    y = "Density"
+  ) +
+  theme_minimal(base_size = 13)
+```
+
+```{r}
+# Identify top 5 states by median premature death
+top5_states <- county_health %>%
+  filter(Measure.name == "Premature Death") %>%
+  group_by(State) %>%
+  summarise(median_rate = median(Raw.value, na.rm = TRUE)) %>%
+  arrange(desc(median_rate)) %>%
+  slice_head(n = 5) %>%
+  pull(State)
+
+# Create boxplot for those states
+ggplot(county_health %>%
+         filter(Measure.name == "Premature Death", State %in% top5_states),
+       aes(x = reorder(State, Raw.value, FUN = median), y = Raw.value)) +
+  geom_boxplot(fill = "#9D5977", alpha = 0.7) +
+  coord_flip() +
+  labs(
+    title = "Premature Death Variation in the 5 Worst States",
+    x = "State",
+    y = "Premature Death Rate"
+  ) +
+  theme_minimal(base_size = 13)
+```
+
+### Summary Statistics
+```{r, message = FALSE, warning = FALSE}
+premature_data <- county_health %>%
+  filter(Measure.name == "Premature Death")
+
+favstats(~ Raw.value, data = premature_data)
+```
+
+## Additional Analyses
+
+* * *
+
+# Option 3: Interactive Tableau Story
+
+Embed your Tableau Story Here: 
+
+<div class='tableauPlaceholder' id='viz1765146198639' style='position: relative'><noscript><a href='#'><img alt='A County-Level Analysis of Premature Death in the United States ' src='https:&#47;&#47;public.tableau.com&#47;static&#47;images&#47;7G&#47;7GKM6B3YG&#47;1_rss.png' style='border: none' /></a></noscript><object class='tableauViz'  style='display:none;'><param name='host_url' value='https%3A%2F%2Fpublic.tableau.com%2F' /> <param name='embed_code_version' value='3' /> <param name='path' value='shared&#47;7GKM6B3YG' /> <param name='toolbar' value='yes' /><param name='static_image' value='https:&#47;&#47;public.tableau.com&#47;static&#47;images&#47;7G&#47;7GKM6B3YG&#47;1.png' /> <param name='animate_transition' value='yes' /><param name='display_static_image' value='yes' /><param name='display_spinner' value='yes' /><param name='display_overlay' value='yes' /><param name='display_count' value='yes' /><param name='language' value='en-US' /><param name='filter' value='publish=yes' /></object></div>               
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+```{js echo = FALSE}
+var divElement = document.getElementById('viz1765146198639');                    
+var vizElement = divElement.getElementsByTagName('object')[0];                    vizElement.style.width='1016px';vizElement.style.height='991px';                    
+var scriptElement = document.createElement('script');                    
+scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';                    vizElement.parentNode.insertBefore(scriptElement, vizElement);                
+```
+
+
+
+
+URL Link to Tableau Story Site: [Trisha Gilla - Data Viz Project 3]
+(https://public.tableau.com/app/profile/trisha.gilla/viz/ACounty-LevelAnalysisofPrematureDeathintheUnitedStates/ACounty-LevelAnalysisofPrematureDeathintheUnitedStates?publish=yes)
+
+
+* * *
+
+# References
+1. How healthy is your county?: County Health Rankings. County Health Rankings & Roadmaps. (n.d.). https://www.countyhealthrankings.org/ 
+2. Public.tableau.com. (n.d.). https://public.tableau.com/app/learn/sample-data 
+3. R Data Visualization Cookbook. (n.d.-a). https://cicerocq.wordpress.com/wp-content/uploads/2020/03/gohil-a.-r-data-visualization-cookbook-.pdf 
+
+* * *
